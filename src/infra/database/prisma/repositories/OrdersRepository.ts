@@ -8,12 +8,10 @@ export class OrdersRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
   async create(order: Order): Promise<{ id: string }> {
-    const { id } = await this.prismaService.order.create({
+    return await this.prismaService.order.create({
       data: order,
       select: { id: true },
     });
-
-    return { id };
   }
 
   async findAll(): Promise<Order[]> {
