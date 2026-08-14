@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { OrdersRepository } from '../infra/database/prisma/repositories/OrdersRepository';
 import type { CreateOrderDto } from './dto/create-order.dto';
@@ -16,12 +16,18 @@ export class OrdersService {
     return { id };
   }
 
-  findAll() {
-    return this.orderRepository.findAll();
+  async findAll() {
+    return await this.orderRepository.findAll();
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} order`;
+  async findOne(id: string) {
+    const user = await this.orderRepository.findOne(id);
+
+    if (!user) {
+      throw new NotFoundException(`Order with id ${id} not found`);
+    }
+
+    return user;
   }
 
   update(id: number, updateOrderDto: UpdateOrderDto) {

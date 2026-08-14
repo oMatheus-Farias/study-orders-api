@@ -19,4 +19,10 @@ export class OrdersRepository {
   async findAll(): Promise<Order[]> {
     return await this.prismaService.order.findMany();
   }
+
+  async findOne(id: string): Promise<Order | null> {
+    return await this.prismaService.order.findUnique({
+      where: { id },
+    });
+  }
 }
