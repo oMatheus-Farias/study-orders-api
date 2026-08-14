@@ -1,51 +1,125 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { OrdersRepository } from '../infra/database/prisma/repositories/OrdersRepository';
+import { RedisService } from '../infra/database/redis/redis.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { UpdateOrderDto } from './dto/update-order.dto';
 import { Order } from './entities/order.entity';
-
 @Injectable()
 export class OrdersService {
-  constructor(private readonly orderRepository: OrdersRepository) {}
+  private readonly ordersListCacheKey = 'orders:list';
+  private readonly orderByIdCacheKey = 'orders:byId:';
+  private readonly ordersListCacheTtlSeconds = this.getOrdersListCacheTtlSeconds();
+  private readonly orderByIdCacheTtlSeconds = this.getOrderByIdCacheTtlSeconds();
+
+  constructor(
+    private readonly orderRepository: OrdersRepository,
+    private readonly redisService: RedisService,
+  ) {}
 
   async create(createOrderDto: CreateOrderDto): Promise<{ id: string }> {
     const order = new Order(createOrderDto);
     const { id } = await this.orderRepository.create(order);
+    await this.invalidateOrdersListCache();
 
     return { id };
   }
 
-  async findAll() {
-    return await this.orderRepository.findAll();
+  async findAll(): Promise<OrdersService.OrdersListResponse<Order[]>> {
+    const cachedOrders = await this.redisService.get<Order[]>(this.ordersListCacheKey);
+
+    if (cachedOrders !== null) {
+      return {
+        source: 'cache',
+        data: cachedOrders,
+      };
+    }
+
+    const orders = await this.orderRepository.findAll();
+
+    await this.redisService.set(this.ordersListCacheKey, orders, this.ordersListCacheTtlSeconds);
+
+    return {
+      source: 'database',
+      data: orders,
+    };
   }
 
-  async findOne(id: string) {
-    const user = await this.orderRepository.findOne(id);
+  async findOne(id: string): Promise<OrdersService.OrdersListResponse<Order>> {
+    const cacheKey = this.orderByIdCacheKey + id;
+    const cachedOrder = await this.redisService.get<Order>(cacheKey);
 
-    if (!user) {
+    if (cachedOrder !== null) {
+      return {
+        source: 'cache',
+        data: cachedOrder,
+      };
+    }
+
+    const order = await this.orderRepository.findOne(id);
+
+    if (!order) {
       throw new NotFoundException(`Order with id ${id} not found`);
     }
 
-    return user;
+    await this.redisService.set(cacheKey, order, this.orderByIdCacheTtlSeconds);
+
+    return {
+      source: 'database',
+      data: order,
+    };
   }
 
-  async update(id: string, updateOrderDto: UpdateOrderDto) {
+  async update(id: string, updateOrderDto: UpdateOrderDto): Promise<{ id: string }> {
     const order = await this.orderRepository.findOne(id);
     if (!order) {
       throw new NotFoundException(`Order with id ${id} not found`);
     }
 
     await this.orderRepository.update(id, updateOrderDto);
+    await this.invalidateOrdersListCache();
+    await this.invalidateOrderByIdCache(id);
+
     return { id: order.id };
   }
 
-  async remove(id: string) {
+  async remove(id: string): Promise<void> {
     const order = await this.orderRepository.findOne(id);
     if (!order) {
       throw new NotFoundException(`Order with id ${id} not found`);
     }
 
     await this.orderRepository.remove(id);
+    await this.invalidateOrdersListCache();
+    await this.invalidateOrderByIdCache(id);
   }
+
+  private async invalidateOrdersListCache(): Promise<void> {
+    await this.redisService.delete(this.ordersListCacheKey);
+  }
+
+  private async invalidateOrderByIdCache(id: string): Promise<void> {
+    await this.redisService.delete(this.orderByIdCacheKey + id);
+  }
+
+  private getOrdersListCacheTtlSeconds(): number {
+    const ttl = Number(process.env.REDIS_ORDERS_LIST_TTL_SECONDS ?? 60);
+
+    return Number.isFinite(ttl) && ttl > 0 ? ttl : 60;
+  }
+
+  private getOrderByIdCacheTtlSeconds(): number {
+    const ttl = Number(process.env.REDIS_ORDER_BY_ID_TTL_SECONDS ?? 60);
+
+    return Number.isFinite(ttl) && ttl > 0 ? ttl : 60;
+  }
+}
+
+export namespace OrdersService {
+  export type OrdersSource = 'cache' | 'database';
+
+  export type OrdersListResponse<T> = {
+    source: OrdersSource;
+    data: T;
+  };
 }
