@@ -1,10 +1,46 @@
 services:
   postgres:
-    image: postgres:alpine
+    image: postgres:16-alpine
     container_name: dev-study-orders-db-postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: password
       POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
       POSTGRES_DB: dev-study-orders
     ports:
       - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U root -d dev-study-orders']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    container_name: dev-study-orders-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: dev-study-orders-redis-commander
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports:
+      - '8081:8081'
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
