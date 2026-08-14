@@ -31,4 +31,10 @@ export class OrdersRepository {
       select: { id: true },
     });
   }
+
+  async remove(id: string): Promise<void> {
+    await this.prismaService.order.delete({
+      where: { id },
+    });
+  }
 }

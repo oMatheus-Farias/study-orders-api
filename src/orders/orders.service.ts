@@ -40,7 +40,12 @@ export class OrdersService {
     return { id: order.id };
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} order`;
+  async remove(id: string) {
+    const order = await this.orderRepository.findOne(id);
+    if (!order) {
+      throw new NotFoundException(`Order with id ${id} not found`);
+    }
+
+    await this.orderRepository.remove(id);
   }
 }
