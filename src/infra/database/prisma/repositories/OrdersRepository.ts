@@ -15,4 +15,8 @@ export class OrdersRepository {
 
     return { id };
   }
+
+  async findAll(): Promise<Order[]> {
+    return await this.prismaService.order.findMany();
+  }
 }
