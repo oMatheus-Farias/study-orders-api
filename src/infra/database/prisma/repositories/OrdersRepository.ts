@@ -25,4 +25,12 @@ export class OrdersRepository {
       where: { id },
     });
   }
+
+  async update(id: string, order: Partial<Order>): Promise<{ id: string }> {
+    return await this.prismaService.order.update({
+      where: { id },
+      data: order,
+      select: { id: true },
+    });
+  }
 }

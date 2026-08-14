@@ -30,11 +30,14 @@ export class OrdersService {
     return user;
   }
 
-  update(id: number, updateOrderDto: UpdateOrderDto) {
-    return {
-      id,
-      ...updateOrderDto,
-    };
+  async update(id: string, updateOrderDto: UpdateOrderDto) {
+    const order = await this.orderRepository.findOne(id);
+    if (!order) {
+      throw new NotFoundException(`Order with id ${id} not found`);
+    }
+
+    await this.orderRepository.update(id, updateOrderDto);
+    return { id: order.id };
   }
 
   remove(id: number) {
