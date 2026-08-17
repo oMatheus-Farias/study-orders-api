@@ -20,9 +20,55 @@ model Order {
   @@map("orders")
 }
 
+model OutboxEvent {
+  id            String            @id
+  aggregateType String            @map("aggregate_type") @db.VarChar(100)
+  aggregateId   String            @map("aggregate_id")
+  eventType     String            @map("event_type") @db.VarChar(150)
+  routingKey    String            @map("routing_key") @db.VarChar(150)
+  payload       Json
+  status        OutboxEventStatus  @default(PENDING)
+  attempts      Int               @default(0)
+  lockedAt      DateTime?         @map("locked_at") @db.Timestamptz(3)
+  publishedAt   DateTime?         @map("published_at") @db.Timestamptz(3)
+  lastError     String?           @map("last_error") @db.Text
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("outbox_events")
+}
+
+model InboxEvent {
+  id           String            @id
+  eventId      String            @unique @map("event_id")
+  eventType    String            @map("event_type") @db.VarChar(150)
+  aggregateId  String            @map("aggregate_id")
+  status       InboxEventStatus   @default(RECEIVED)
+  receivedAt   DateTime          @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt  DateTime?         @map("processed_at") @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([eventId])
+  @@map("inbox_events")
+}
+
 enum OrderStatus {
   PENDING
   PROCESSING
   COMPLETED
   CANCELED
+}
+
+enum OutboxEventStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+enum InboxEventStatus {
+  RECEIVED
+  PROCESSED
 }

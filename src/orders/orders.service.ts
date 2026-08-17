@@ -1,7 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { uuidv7 } from 'uuidv7';
 
+import { PrismaService } from '../infra/database/prisma/prisma.service';
 import { OrdersRepository } from '../infra/database/prisma/repositories/OrdersRepository';
 import { RedisService } from '../infra/database/redis/redis.service';
+import type { OrderCreatedEvent } from '../infra/messaging/rabbitmq/events/order-created.event';
+import {
+  RABBITMQ_ORDER_CREATED_EVENT,
+  RABBITMQ_ORDER_CREATED_ROUTING_KEY,
+} from '../infra/messaging/rabbitmq/rabbitmq.constants';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { UpdateOrderDto } from './dto/update-order.dto';
 import { Order } from './entities/order.entity';
@@ -13,16 +20,39 @@ export class OrdersService {
   private readonly orderByIdCacheTtlSeconds = this.getOrderByIdCacheTtlSeconds();
 
   constructor(
+    private readonly prismaService: PrismaService,
     private readonly orderRepository: OrdersRepository,
     private readonly redisService: RedisService,
   ) {}
 
   async create(createOrderDto: CreateOrderDto): Promise<{ id: string }> {
     const order = new Order(createOrderDto);
-    const { id } = await this.orderRepository.create(order);
+    const event: OrderCreatedEvent = {
+      eventId: uuidv7(),
+      orderId: order.id,
+      occurredAt: new Date().toISOString(),
+    };
+
+    await this.prismaService.$transaction(async (tx) => {
+      await tx.order.create({
+        data: order,
+      });
+
+      await tx.outboxEvent.create({
+        data: {
+          id: event.eventId,
+          aggregateType: 'Order',
+          aggregateId: order.id,
+          eventType: RABBITMQ_ORDER_CREATED_EVENT,
+          routingKey: RABBITMQ_ORDER_CREATED_ROUTING_KEY,
+          payload: event,
+        },
+      });
+    });
+
     await this.invalidateOrdersListCache();
 
-    return { id };
+    return { id: order.id };
   }
 
   async findAll(): Promise<OrdersService.OrdersListResponse<Order[]>> {

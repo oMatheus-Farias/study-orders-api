@@ -6,6 +6,6 @@ import { OrdersRepository } from './repositories/OrdersRepository';
 @Global()
 @Module({
   providers: [PrismaService, OrdersRepository],
-  exports: [OrdersRepository],
+  exports: [PrismaService, OrdersRepository],
 })
 export class PrismaModule {}
