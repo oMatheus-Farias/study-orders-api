@@ -29,7 +29,6 @@
     "dist",
     "eslint.config.ts",
     "jest.config.ts",
-    "test",
     "prisma/migrations",
     "prisma/seed.ts"
   ]

@@ -52,5 +52,43 @@ services:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
 
+  mongodb:
+    image: mongo:8
+    container_name: dev-study-orders-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: dev-study-orders
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'mongosh "mongodb://root:password@localhost:27017/admin" --quiet --eval "db.adminCommand({ ping: 1 })"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongo-express:
+    image: mongo-express:1.0.2-20-alpine3.19
+    container_name: dev-study-orders-mongo-express
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://root:password@mongodb:27017/dev-study-orders?authSource=admin
+      ME_CONFIG_BASICAUTH: 'false'
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: 'true'
+      ME_CONFIG_SITE_BASEURL: /
+    ports:
+      - '8082:8081'
+
 volumes:
   postgres_data:
+  mongo_data:

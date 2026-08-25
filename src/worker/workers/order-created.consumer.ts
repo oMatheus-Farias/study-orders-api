@@ -28,7 +28,8 @@ export class OrderCreatedConsumer {
 
     try {
       this.logger.log(`Received order.created for orderId=${event.orderId}`);
-      const processed = await this.processor.process(event);
+      const retryCount = this.getRetryCount(context);
+      const processed = await this.processor.process(event, retryCount);
       channel.ack(message);
 
       if (!processed) {
