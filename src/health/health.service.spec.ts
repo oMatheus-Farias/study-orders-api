@@ -18,6 +18,9 @@ describe('HealthService', () => {
   };
 
   beforeEach(async () => {
+    process.env.DATABASE_URL =
+      'postgresql://root:password@localhost:5432/dev-study-orders?schema=public';
+
     prismaService = {
       $queryRaw: jest.fn(),
     };
@@ -49,6 +52,10 @@ describe('HealthService', () => {
     }).compile();
 
     service = module.get<HealthService>(HealthService);
+  });
+
+  afterEach(() => {
+    delete process.env.DATABASE_URL;
   });
 
   it('returns a lightweight liveness response', () => {
