@@ -52,6 +52,10 @@ export class RedisService implements OnModuleInit, OnApplicationShutdown {
     return await this.client.del(key);
   }
 
+  async ping(): Promise<string> {
+    return await this.client.ping();
+  }
+
   private createClient(): RedisClientType {
     const redisUrl = process.env.REDIS_URL;
 

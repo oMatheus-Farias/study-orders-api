@@ -35,6 +35,10 @@ export class MongodbService implements OnModuleInit, OnApplicationShutdown {
     return this.getDatabase().collection<TSchema>(name);
   }
 
+  async ping(): Promise<void> {
+    await this.getDatabase().command({ ping: 1 });
+  }
+
   private async ensureIndexes(): Promise<void> {
     const collection = this.collection<EventHistoryDocument>(MONGODB_EVENT_HISTORY_COLLECTION);
 
